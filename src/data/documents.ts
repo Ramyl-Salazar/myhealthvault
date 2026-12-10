@@ -7,14 +7,26 @@ export async function uploadDocument(file: Blob, kind: string): Promise<{ id: st
   const userId = await currentUserId();
   const id = crypto.randomUUID();
   const storagePath = `${userId}/${id}.jpg`;
+  const bucket = supabase.storage.from(BUCKET);
 
-  const upload = await supabase.storage.from(BUCKET).upload(storagePath, file, { contentType: 'image/jpeg' });
+  const upload = await bucket.upload(storagePath, file, { contentType: 'image/jpeg' });
   if (upload.error) throw new Error(`Could not upload the document: ${upload.error.message}`);
 
-  check(
-    await supabase.from('documents').insert({ id, user_id: userId, storage_path: storagePath, kind }),
-    'Could not save the document',
-  );
+  try {
+    check(
+      await supabase.from('documents').insert({ id, user_id: userId, storage_path: storagePath, kind }),
+      'Could not save the document',
+    );
+  } catch (error) {
+    // A failed row insert must not leave an image the patient cannot see or delete.
+    try {
+      const cleanup = await bucket.remove([storagePath]);
+      if (cleanup.error) throw cleanup.error;
+    } catch {
+      throw new Error('Could not save the document or remove the uploaded image');
+    }
+    throw error;
+  }
   return { id, storagePath };
 }
 
