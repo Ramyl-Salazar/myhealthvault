@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Reminder } from '../domain/types';
 import { syncNotifications } from './notifications';
 
@@ -11,8 +11,10 @@ const reminders: Reminder[] = [
   { key: 'duplicate:3', kind: 'possible_duplicate', dueOn: null, recordIds: ['3'] },
 ];
 beforeEach(() => { localStorage.clear(); schedule.mockClear(); cancel.mockClear(); native.mockReturnValue(false); });
+afterEach(() => vi.useRealTimers());
 it('does nothing in the browser', async () => { await syncNotifications(reminders); expect(schedule).not.toHaveBeenCalled(); });
 it('schedules one notification for each dated reminder on a phone', async () => {
+  vi.useFakeTimers({ now: new Date('2026-11-16T00:00:00Z'), toFake: ['Date'] });
   native.mockReturnValue(true);
   await syncNotifications(reminders);
   expect(schedule.mock.calls[0][0].notifications).toHaveLength(2);
