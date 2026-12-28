@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadEmergencyCard, saveEmergencyCard } from '../domain/emergency';
 
 const { auth, rpc, maybeSingle } = vi.hoisted(() => ({
   auth: { getSession: vi.fn(), getUser: vi.fn(), signInAnonymously: vi.fn(), signOut: vi.fn() },
@@ -15,16 +16,37 @@ vi.mock('./supabase', async (importOriginal) => ({
   },
 }));
 
-import { startDemo } from './session';
+import { resetDemo, startDemo } from './session';
 
 const user = { data: { user: { id: 'u1' } }, error: null };
 
 beforeEach(() => {
+  localStorage.clear();
   vi.resetAllMocks();
   auth.signOut.mockResolvedValue({ error: null });
   auth.signInAnonymously.mockResolvedValue({ data: {}, error: null });
   rpc.mockResolvedValue({ error: null });
   maybeSingle.mockResolvedValue({ data: null, error: null });
+});
+
+describe('resetDemo', () => {
+  const card = {
+    name: 'Previous patient', bloodType: 'O+', allergies: ['Penicillin'],
+    conditions: [], medications: [], contacts: [], savedAt: '2026-12-28T00:00:00Z',
+  };
+
+  it('removes the offline emergency card after a successful reset', async () => {
+    saveEmergencyCard(card);
+    await resetDemo();
+    expect(loadEmergencyCard()).toBeNull();
+  });
+
+  it('keeps the offline emergency card if the reset fails', async () => {
+    saveEmergencyCard(card);
+    rpc.mockResolvedValueOnce({ error: { message: 'unavailable' } });
+    await expect(resetDemo()).rejects.toThrow('Could not reset the demo: unavailable');
+    expect(loadEmergencyCard()).toEqual(card);
+  });
 });
 
 describe('startDemo', () => {
