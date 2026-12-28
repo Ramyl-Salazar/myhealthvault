@@ -1,3 +1,4 @@
+import { clearEmergencyCard } from '../domain/emergency';
 import { check, supabase } from './supabase';
 
 let inFlight: Promise<void> | null = null;
@@ -46,4 +47,5 @@ async function runStartDemo(): Promise<void> {
 export async function resetDemo(): Promise<void> {
   const { error } = await supabase.rpc('seed_demo_data');
   if (error) throw new Error(`Could not reset the demo: ${error.message}`);
+  clearEmergencyCard();
 }
